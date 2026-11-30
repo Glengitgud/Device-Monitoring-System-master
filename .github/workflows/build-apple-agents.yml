@@ -121,9 +121,14 @@ jobs:
 
       - name: End-to-end - the packaged app enrolls this Mac with a real backend
         run: |
+          # The backend listens on 127.0.0.1 only; on macOS 26 runners "localhost" can
+          # resolve to ::1 first and the connection times out, so link to the IPv4 address.
           python agents/ci/ci_backend.py serve --db "$RUNNER_TEMP/macos-ci.db" --port 5077 \
+            --link-host 127.0.0.1 \
             --link-file "$RUNNER_TEMP/links.txt" > "$RUNNER_TEMP/backend.log" 2>&1 &
           for i in $(seq 60); do [ -s "$RUNNER_TEMP/links.txt" ] && break; sleep 1; done
+          # links.txt is written just before the server starts listening; wait for it to answer.
+          for i in $(seq 30); do curl -s -o /dev/null http://127.0.0.1:5077/ && break; sleep 1; done
           LINK="$(head -n 1 "$RUNNER_TEMP/links.txt")"
           "$APP/Contents/MacOS/DevMonitor Agent" --yes --name "CI Mac" "$LINK"
           python agents/ci/ci_backend.py check --db "$RUNNER_TEMP/macos-ci.db" \
