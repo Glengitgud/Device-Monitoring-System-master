@@ -167,9 +167,16 @@ jobs:
       - name: Install backend requirements
         run: python -m pip install -r device_monitoring_prototype/requirements.txt
 
+      # Runner images move to new Xcode major versions (16, 26, ...), so pick the newest
+      # stable Xcode_<version>.app present rather than matching a fixed range.
       - name: Select the newest Xcode 15.3+ on the runner
         run: |
-          XCODE="$(ls -d /Applications/Xcode_1[5-9]*.app | sort -V | tail -n 1)"
+          XCODE="$(ls -d /Applications/Xcode_[0-9]*.app | grep -viE 'beta|rc' | sort -V | tail -n 1)"
+          if [ -z "$XCODE" ]; then echo "::error::No Xcode found"; ls /Applications; exit 1; fi
+          VERSION="$(basename "$XCODE" .app | sed 's/^Xcode_//')"
+          if [ "$(printf '15.3\n%s\n' "$VERSION" | sort -V | head -n 1)" != "15.3" ]; then
+            echo "::error::Newest Xcode on the runner is $VERSION; 15.3 or later is required"; exit 1
+          fi
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
@@ -272,7 +279,9 @@ jobs:
           done
 
       - name: Select the newest Xcode 15.3+ on the runner
-        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_1[5-9]*.app | sort -V | tail -n 1)"
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_[0-9]*.app | grep -viE 'beta|rc' | sort -V | tail -n 1)"
+          xcodebuild -version
 
       - name: Archive, sign and export
         env:
