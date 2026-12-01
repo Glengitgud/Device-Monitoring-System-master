@@ -539,9 +539,10 @@ def submit_registration(submission_url, token, payload, opener=open_url):
     except ssl.SSLError as error:
         raise AgentError(f"The secure connection to {host} could not be verified.") from error
     except (urllib.error.URLError, TimeoutError, ConnectionError, socket.timeout) as error:
+        reason = getattr(error, "reason", None) or error
         raise AgentError(
             f"Could not reach the DevMonitor server at {host}. "
-            "Check your internet connection and try again."
+            f"Check your internet connection and try again. ({reason})"
         ) from error
 
 

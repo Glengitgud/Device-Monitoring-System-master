@@ -90,7 +90,13 @@ class WorkflowTest(unittest.TestCase):
         ):
             with self.subTest(step=step):
                 self.assertIn(step, job)
-        self.assertNotIn(".ipa", job.replace("not installable", ""))
+        # The only .ipa this job makes is the unsigned one for free USB sideloading;
+        # signing and export stay in the manual, secret-gated ios-signed job.
+        self.assertIn("name: DevMonitorAgent-iOS-unsigned-ipa", job)
+        self.assertIn("CODE_SIGNING_ALLOWED=NO", job)
+        for signed_only in ("-exportArchive", "exportOptionsPlist", "CODE_SIGN_IDENTITY"):
+            with self.subTest(signed_only=signed_only):
+                self.assertNotIn(signed_only, job)
 
     def test_signed_ios_build_is_manual_and_requires_secrets(self):
         job = self.job("ios-signed")
