@@ -66,6 +66,28 @@ final class PayloadTests: XCTestCase {
         XCTAssertEqual(ContentView.successMessage(for: EnrollmentResult(name: "Pad", assetTag: "DM-1")),
                        "Registered \u{201C}Pad\u{201D} (asset DM-1)")
     }
+
+    func testOnlyTheServersJsonConfirmationCountsAsRegistered() throws {
+        let confirmed = Data(#"{"device_id": 7, "name": "Pad", "asset_tag": "DM-1"}"#.utf8)
+        XCTAssertEqual(try EnrollmentClient.interpret(status: 201, data: confirmed, host: "h"),
+                       EnrollmentResult(name: "Pad", assetTag: "DM-1"))
+
+        // An HTML page (e.g. a sign-in page reached by a redirect) is not a registration.
+        let html = Data("<!doctype html><title>Sign in</title>".utf8)
+        XCTAssertThrowsError(try EnrollmentClient.interpret(status: 200, data: html, host: "h")) { error in
+            guard case EnrollmentError.unexpectedReply("h", 200) = error else {
+                return XCTFail("Expected unexpectedReply, got \(error)")
+            }
+        }
+        XCTAssertThrowsError(try EnrollmentClient.interpret(status: 302, data: Data(), host: "h")) { error in
+            guard case EnrollmentError.redirected("h", 302) = error else {
+                return XCTFail("Expected redirected, got \(error)")
+            }
+        }
+        XCTAssertThrowsError(try EnrollmentClient.interpret(status: 401, data: Data(), host: "h")) { error in
+            guard case EnrollmentError.expired = error else { return XCTFail("Expected expired, got \(error)") }
+        }
+    }
 }
 
 @MainActor
